@@ -112,7 +112,13 @@ main{min-height:100%;display:grid;place-items:center;padding:34px 32px 44px 16px
 const $=i=>document.getElementById(i),enc=new TextEncoder();
 const clean=s=>s.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//,'').replace(/^@+/,'').replace(/[\/?#].*$/,'').replace(/\s/g,'');
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-const secret=()=>{const m=location.hash.match(/^#([\w-]{43})/);return m?b64(m[1]+'='):null};
+const KEY='endofyear-key';
+const secret=()=>{const m=location.hash.match(/^#([\w-]{43})/);let k=m&&m[1];try{if(k)localStorage.setItem(KEY,k);else k=localStorage.getItem(KEY)}catch{}return k?b64(k+'='):null};
+try{secret()}catch{}
+const wait=t=>new Promise(r=>setTimeout(r,t));
+const load=u=>new Promise((ok,no)=>{const i=new Image();i.referrerPolicy='no-referrer';i.onload=()=>ok(u);i.onerror=no;i.src=u});
+const photo=async u=>{for(const [t,v] of [[0,u],[700,u.replace(/=w1400$/,'=w1200')],[1800,u.replace(/=w1400$/,'=w1000')]]){await wait(t);try{return await load(v)}catch{}}return null};
+let turn=0;
 async function find(id){
   if(typeof DEMO!=='undefined'&&id===DEMO.id)return DEMO;
   const k=secret();if(!k)throw 'key';
@@ -128,29 +134,30 @@ async function find(id){
 }
 const shut=on=>{$('cover').inert=!on;$('leaf').inert=on};
 async function show(c){
-  let has=!!(c&&c.img);
-  if(has)has=await new Promise(ok=>{const i=$('img');i.onload=()=>ok(true);i.onerror=()=>ok(false);setTimeout(()=>ok(true),12000);i.src=c.img});
+  const me=++turn,p=c&&c.img?photo(c.img):null;
+  const first=p?await Promise.race([p,wait(3000).then(()=>'slow')]):null;
+  const pic=u=>{const has=!!u;$('fig').hidden=!has;$('plain').toggleAttribute('hidden',has);if(has){$('img').src=u;$('img').alt=c.cap||'함께 찍은 사진';$('cap').textContent=c.cap||''}};
+  if(first==='slow')p.then(u=>{if(me===turn)pic(u)});
+  pic(first==='slow'?null:first);
   $('to').textContent=c?c.name:'Happy New Year!';
   $('note').textContent=c?c.msg:'새해 복 많이 받으세요. 2027년에도 건강하고 즐거운 일이 가득하길 바랄게요!\nWishing you a warm and happy 2027.';
   $('sign').textContent=c&&/^[\x00-\x7f]*$/.test(c.msg)?'From Minsun':'민선 드림';
-  $('fig').hidden=!has;$('plain').toggleAttribute('hidden',has);
-  if(has){$('img').alt=c.cap||'함께 찍은 사진';$('cap').textContent=c.cap||''}
   $('leaf').hidden=false;shut(false);$('album').classList.add('open');scrollTo(0,0);$('to').focus({preventScroll:true});
 }
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();const id=clean($('ig').value),m=$('msg');m.textContent='';
   if(!id){m.textContent='아이디를 입력해 주세요. Please type your ID.';$('ig').focus();return}
-  $('go').disabled=true;$('ig').blur();
+  const g=$('go'),label=g.textContent;g.disabled=true;g.textContent='여는 중… Opening…';$('ig').blur();
   try{await show(await find(id))}
   catch(x){m.textContent=x==='key'?'인스타그램 스토리에 있는 링크로 다시 들어와 주세요. Please open the link from the story again.':'사진첩을 열지 못했어요. 잠시 후 다시 눌러 주세요. Please try again.'}
-  $('go').disabled=false;
+  g.disabled=false;g.textContent=label;
 });
 {const cv=$('snow'),x=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let W,H,f=[],last=0;
 const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);const n=Math.min(170,Math.round(W*H/4200));while(f.length<n)f.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2.8,p:Math.random()*6.3});f.length=n;draw(0)};
 const draw=t=>{x.clearRect(0,0,W,H);x.fillStyle='#fff';for(const s of f){x.globalAlpha=.45+s.r/7;x.beginPath();x.arc(s.x*W+Math.sin(t/1600+s.p)*9*s.r/2,s.y*(H+12)-6,s.r,0,7);x.fill()}};
 const tick=t=>{const d=Math.min(t-last,60);last=t;for(const s of f){s.y+=d*s.r*.018/H;if(s.y>1){s.y=0;s.x=Math.random()}}draw(t);requestAnimationFrame(tick)};
 addEventListener('resize',size);size();if(!still)requestAnimationFrame(tick)}
-$('close').addEventListener('click',()=>{$('album').classList.remove('open');shut(true);setTimeout(()=>{if(!$('album').classList.contains('open')){$('leaf').hidden=true;$('ig').focus({preventScroll:true})}},1150)});
+$('close').addEventListener('click',()=>{$('album').classList.remove('open');turn++;$('ig').value='';$('msg').textContent='';$('go').disabled=false;shut(true);setTimeout(()=>{if(!$('album').classList.contains('open')){$('leaf').hidden=true;$('ig').focus({preventScroll:true})}},1150)});
 }
 </script>
 </body>
